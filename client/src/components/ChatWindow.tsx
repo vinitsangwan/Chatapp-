@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  Info,
-  MessageSquare,
+  MessagesSquare,
+  MoreVertical,
   Paperclip,
   Search,
-  SendHorizontal,
+  Send,
   Smile,
+  Users,
   X,
 } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
@@ -18,10 +19,11 @@ import {
   sendMessage,
   setReplyingTo,
 } from '../store/slices/messageSlice';
-import { setShowGroupInfoDrawer } from '../store/slices/uiSlice';
+import { setSidebarView } from '../store/slices/uiSlice';
 import { getSocket } from '../services/socket';
 import type { Attachment } from '../types/chat';
 import {
+  formatDateDot,
   formatLastSeen,
   getChatAvatarColor,
   getChatDisplayName,
@@ -30,10 +32,20 @@ import {
 import { Avatar } from './Avatar';
 import { MessageBubble } from './MessageBubble';
 
-const EMOJI_GRID = [
-  '😀', '😂', '🥰', '😎', '🤔', '🙌',
-  '👍', '👏', '🔥', '🎉', '❤️', '🙏',
-  '✅', '🚀', '💡', '⚡', '📌', '👋',
+const EMOJI_SECTIONS = [
+  {
+    label: 'Frequently Used',
+    emojis: ['😄', '👎', '😗', '😆', '🥳', '😅', '😁', '😊', '😙'],
+  },
+  {
+    label: 'Smileys & People',
+    emojis: [
+      '😀', '😃', '😄', '😁', '😆', '😅', '🤣', '😂',
+      '🙂', '🙃', '😉', '😊', '😇', '🥰', '😍', '🤩',
+      '😘', '😗', '😚', '😙', '😋', '😛', '😜', '🤪',
+      '👍', '👏', '🙌', '🙏', '🔥', '🎉', '❤️', '🚀',
+    ],
+  },
 ];
 
 export function ChatWindow() {
@@ -41,7 +53,8 @@ export function ChatWindow() {
   const user = useAppSelector((s) => s.auth.user)!;
   const { chats, activeChatId, onlineUserIds, typingByChat } = useAppSelector((s) => s.chats);
   const { byChat, replyingTo, loadingChatId } = useAppSelector((s) => s.messages);
-  const isDark = useAppSelector((s) => s.ui.theme) === 'dark';
+  const { theme, storageMode } = useAppSelector((s) => s.ui);
+  const isDark = theme === 'dark';
 
   const activeChat = chats.find((c) => c._id === activeChatId) || null;
   const messages = activeChatId ? byChat[activeChatId] || [] : [];
@@ -51,6 +64,7 @@ export function ChatWindow() {
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [messageSearch, setMessageSearch] = useState('');
   const [showSearchBar, setShowSearchBar] = useState(false);
+  const [chatMenuOpen, setChatMenuOpen] = useState(false);
 
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -65,26 +79,25 @@ export function ChatWindow() {
     socket?.emit('chat:read', { chatId: activeChatId });
     setShowSearchBar(false);
     setMessageSearch('');
+    setChatMenuOpen(false);
   }, [activeChatId, dispatch]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, activeChatId]);
 
+  // Empty welcome screen matching start_new_group_chat.png
   if (!activeChat) {
     return (
       <main
         className={`hidden md:flex flex-1 flex-col items-center justify-center p-8 text-center ${
-          isDark ? 'bg-[#222e35] text-[#e9edef]' : 'bg-[#f0f2f5] text-[#41525d]'
+          isDark ? 'bg-[#111b21] text-[#e9edef]' : 'bg-[#f4f5f6] text-[#111827]'
         }`}
       >
-        <div className="w-20 h-20 rounded-full bg-[#00a884]/15 flex items-center justify-center mb-5">
-          <MessageSquare className="w-10 h-10 text-[#00a884]" />
-        </div>
-        <h2 className="text-2xl font-light mb-2">ChatApp Offline</h2>
-        <p className="text-sm opacity-75 max-w-md leading-relaxed">
-          Select an individual or group conversation from the left sidebar, or create a new chat.
-          Messages sync in real time over your local server with zero internet required.
+        <MessagesSquare className="w-20 h-20 mb-5 text-current" strokeWidth={1.8} />
+        <h2 className="text-3xl font-bold mb-2">Welcome, {user.name}!</h2>
+        <p className="text-sm opacity-75">
+          Offline-First MERN ChatApp ({storageMode}) · Select a chat or start a new one.
         </p>
       </main>
     );
@@ -171,14 +184,20 @@ export function ChatWindow() {
       )
     : messages;
 
+  let lastDateLabel = '';
+
   return (
-    <main className="flex-1 flex flex-col h-full min-w-0 relative">
-      {/* Chat Header */}
+    <main
+      className={`flex-1 flex flex-col h-full min-w-0 relative ${
+        isDark ? 'bg-[#0b141a]' : 'bg-[#f4f5f6]'
+      }`}
+    >
+      {/* Top Chat Header (matching homepage.png) */}
       <header
-        className={`h-16 px-4 flex items-center justify-between shrink-0 border-b ${
+        className={`h-[68px] px-5 flex items-center justify-between shrink-0 border-b ${
           isDark
             ? 'bg-[#202c33] border-[#2a3942] text-[#e9edef]'
-            : 'bg-[#f0f2f5] border-gray-200 text-[#111b21]'
+            : 'bg-[#ededed] border-[#e5e7eb] text-[#111827]'
         }`}
       >
         <div className="flex items-center gap-3 min-w-0">
@@ -192,23 +211,18 @@ export function ChatWindow() {
 
           <button
             type="button"
-            onClick={() => activeChat.isGroupChat && dispatch(setShowGroupInfoDrawer(true))}
+            onClick={() => activeChat.isGroupChat && dispatch(setSidebarView('editGroup'))}
             className={`flex items-center gap-3 min-w-0 text-left ${
               activeChat.isGroupChat ? 'cursor-pointer' : 'cursor-default'
             }`}
           >
-            <Avatar
-              name={displayName}
-              color={avatarColor}
-              isGroup={activeChat.isGroupChat}
-              online={partnerOnline}
-            />
+            <Avatar name={displayName} color={avatarColor} online={partnerOnline} />
             <div className="min-w-0">
-              <div className="text-sm font-semibold truncate">{displayName}</div>
+              <div className="text-[15px] font-medium truncate">{displayName}</div>
               <div
                 className={`text-xs truncate ${
                   typingUsers.length > 0 || partnerOnline
-                    ? 'text-[#00a884] font-medium'
+                    ? 'text-[#1976d2] font-medium'
                     : 'opacity-65'
                 }`}
               >
@@ -218,24 +232,71 @@ export function ChatWindow() {
           </button>
         </div>
 
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 relative">
           <button
             type="button"
             title="Search in conversation"
             onClick={() => setShowSearchBar((v) => !v)}
-            className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+            className="p-2 rounded-full text-[#54656f] dark:text-[#aebac1] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
           >
             <Search className="w-5 h-5" />
           </button>
-          {activeChat.isGroupChat && (
-            <button
-              type="button"
-              title="Group Info & Members"
-              onClick={() => dispatch(setShowGroupInfoDrawer(true))}
-              className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
-            >
-              <Info className="w-5 h-5" />
-            </button>
+          <button
+            type="button"
+            title="Chat options"
+            onClick={() => setChatMenuOpen((v) => !v)}
+            className="p-2 rounded-full text-[#54656f] dark:text-[#aebac1] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+          >
+            <MoreVertical className="w-5 h-5" />
+          </button>
+
+          {chatMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-20" onClick={() => setChatMenuOpen(false)} />
+              <div
+                className={`absolute right-0 top-11 z-30 w-44 rounded-md shadow-lg border py-1 text-sm ${
+                  isDark
+                    ? 'bg-[#233138] border-[#2a3942] text-[#e9edef]'
+                    : 'bg-white border-gray-200 text-[#111827]'
+                }`}
+              >
+                {activeChat.isGroupChat && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setChatMenuOpen(false);
+                      dispatch(setSidebarView('editGroup'));
+                    }}
+                    className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                  >
+                    <Users className="w-4 h-4 opacity-70" />
+                    Edit Group Chat
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatMenuOpen(false);
+                    setShowSearchBar((v) => !v);
+                  }}
+                  className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  <Search className="w-4 h-4 opacity-70" />
+                  Search Messages
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setChatMenuOpen(false);
+                    dispatch(setActiveChatId(null));
+                  }}
+                  className="w-full px-4 py-2 text-left flex items-center gap-2 hover:bg-black/5 dark:hover:bg-white/5 cursor-pointer"
+                >
+                  <X className="w-4 h-4 opacity-70" />
+                  Close Chat
+                </button>
+              </div>
+            </>
           )}
         </div>
       </header>
@@ -271,12 +332,8 @@ export function ChatWindow() {
         </div>
       )}
 
-      {/* Messages Area */}
-      <div
-        className={`flex-1 overflow-y-auto px-4 sm:px-8 py-4 ${
-          isDark ? 'chat-wallpaper-dark' : 'chat-wallpaper-light'
-        }`}
-      >
+      {/* Messages Canvas */}
+      <div className="flex-1 overflow-y-auto px-5 sm:px-10 py-5">
         {loadingChatId === activeChat._id && visibleMessages.length === 0 ? (
           <div className="text-center text-xs opacity-60 mt-10">Loading messages...</div>
         ) : visibleMessages.length === 0 ? (
@@ -284,18 +341,36 @@ export function ChatWindow() {
             No messages yet. Say hello!
           </div>
         ) : (
-          visibleMessages.map((msg) => (
-            <MessageBubble
-              key={msg._id}
-              message={msg}
-              chat={activeChat}
-              currentUserId={user._id}
-              isDark={isDark}
-              onReply={(m) => dispatch(setReplyingTo(m))}
-              onReact={(messageId, emoji) => dispatch(reactToMessage({ messageId, emoji }))}
-              onDelete={(messageId) => dispatch(deleteMessage(messageId))}
-            />
-          ))
+          visibleMessages.map((msg) => {
+            const dateLabel = formatDateDot(msg.createdAt);
+            const showDatePill = dateLabel && dateLabel !== lastDateLabel;
+            if (showDatePill) lastDateLabel = dateLabel;
+
+            return (
+              <Fragment key={msg._id}>
+                {showDatePill && (
+                  <div className="flex justify-center my-4">
+                    <span
+                      className={`px-4 py-1.5 rounded-xl text-xs italic shadow-xs ${
+                        isDark ? 'bg-[#182229] text-[#aebac1]' : 'bg-[#fcecd2] text-[#1f2937]'
+                      }`}
+                    >
+                      {dateLabel}
+                    </span>
+                  </div>
+                )}
+                <MessageBubble
+                  message={msg}
+                  chat={activeChat}
+                  currentUserId={user._id}
+                  isDark={isDark}
+                  onReply={(m) => dispatch(setReplyingTo(m))}
+                  onReact={(messageId, emoji) => dispatch(reactToMessage({ messageId, emoji }))}
+                  onDelete={(messageId) => dispatch(deleteMessage(messageId))}
+                />
+              </Fragment>
+            );
+          })
         )}
         <div ref={bottomRef} />
       </div>
@@ -303,14 +378,14 @@ export function ChatWindow() {
       {/* Reply Preview */}
       {replyingTo && (
         <div
-          className={`px-4 py-2 flex items-center justify-between border-t ${
+          className={`px-5 py-2 flex items-center justify-between border-t ${
             isDark
               ? 'bg-[#202c33] border-[#2a3942] text-[#e9edef]'
-              : 'bg-[#f0f2f5] border-gray-200 text-[#111b21]'
+              : 'bg-[#ededed] border-[#e5e7eb] text-[#111827]'
           }`}
         >
-          <div className="border-l-4 border-[#00a884] pl-3 min-w-0">
-            <div className="text-xs font-semibold text-[#00a884]">
+          <div className="border-l-4 border-[#0089a7] pl-3 min-w-0">
+            <div className="text-xs font-semibold text-[#0089a7]">
               Replying to {replyingTo.sender?.name}
             </div>
             <div className="text-xs opacity-75 truncate">
@@ -330,10 +405,10 @@ export function ChatWindow() {
       {/* Attachment Preview */}
       {attachment && (
         <div
-          className={`px-4 py-2 flex items-center justify-between border-t ${
+          className={`px-5 py-2 flex items-center justify-between border-t ${
             isDark
               ? 'bg-[#182229] border-[#2a3942] text-[#e9edef]'
-              : 'bg-gray-50 border-gray-200 text-gray-900'
+              : 'bg-white border-gray-200 text-gray-900'
           }`}
         >
           <div className="text-xs truncate">
@@ -350,42 +425,51 @@ export function ChatWindow() {
         </div>
       )}
 
-      {/* Emoji Popover */}
+      {/* Rich Categorized Emoji Picker (like send_messages.png) */}
       {showEmojiPicker && (
         <div
-          className={`absolute bottom-16 left-4 z-30 p-3 rounded-xl shadow-xl border grid grid-cols-6 gap-2 ${
-            isDark ? 'bg-[#233138] border-[#2a3942]' : 'bg-white border-gray-200'
+          className={`absolute bottom-[74px] left-4 z-30 w-72 max-h-72 overflow-y-auto rounded-lg shadow-xl border p-3 ${
+            isDark
+              ? 'bg-[#233138] border-[#2a3942] text-[#e9edef]'
+              : 'bg-white border-gray-200 text-[#111827]'
           }`}
         >
-          {EMOJI_GRID.map((emoji) => (
-            <button
-              key={emoji}
-              type="button"
-              onClick={() => setText((prev) => `${prev}${emoji}`)}
-              className="text-xl hover:scale-125 transition cursor-pointer"
-            >
-              {emoji}
-            </button>
+          {EMOJI_SECTIONS.map((sec) => (
+            <div key={sec.label} className="mb-3 last:mb-0">
+              <div className="text-xs font-semibold opacity-65 mb-1.5">{sec.label}</div>
+              <div className="grid grid-cols-8 gap-1">
+                {sec.emojis.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => setText((prev) => `${prev}${emoji}`)}
+                    className="text-xl hover:scale-125 transition cursor-pointer py-0.5"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </div>
       )}
 
-      {/* Message Composer */}
+      {/* Bottom Composer Bar (matching homepage.png & send_messages.png) */}
       <form
         onSubmit={handleSend}
-        className={`px-3 py-2.5 flex items-center gap-2 border-t ${
+        className={`h-[68px] px-4 flex items-center gap-3 border-t shrink-0 ${
           isDark
             ? 'bg-[#202c33] border-[#2a3942] text-[#e9edef]'
-            : 'bg-[#f0f2f5] border-gray-200 text-[#111b21]'
+            : 'bg-[#ededed] border-[#e5e7eb] text-[#111827]'
         }`}
       >
         <button
           type="button"
           title="Emoji"
           onClick={() => setShowEmojiPicker((v) => !v)}
-          className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+          className="p-2 rounded-full text-[#54656f] dark:text-[#aebac1] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
         >
-          <Smile className="w-5 h-5 opacity-75" />
+          <Smile className="w-6 h-6" />
         </button>
 
         <input
@@ -398,31 +482,34 @@ export function ChatWindow() {
           type="button"
           title="Attach local image or file"
           onClick={() => fileInputRef.current?.click()}
-          className="p-2 rounded-full hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+          className="p-2 rounded-full text-[#54656f] dark:text-[#aebac1] hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer shrink-0"
         >
-          <Paperclip className="w-5 h-5 opacity-75" />
+          <Paperclip className="w-5 h-5" />
         </button>
 
-        <input
-          type="text"
-          value={text}
-          onChange={(e) => handleTyping(e.target.value)}
-          placeholder="Type a message"
-          className={`flex-1 px-4 py-2.5 rounded-lg text-sm outline-none ${
+        <div
+          className={`flex-1 flex items-center rounded border px-3.5 py-2 ${
             isDark
-              ? 'bg-[#2a3942] text-[#e9edef] placeholder:text-[#8696a0]'
-              : 'bg-white text-[#111b21] placeholder:text-[#667781]'
+              ? 'bg-[#2a3942] border-[#3b4a54] text-[#e9edef]'
+              : 'bg-white border-[#c4c4c4] text-[#111827]'
           }`}
-        />
-
-        <button
-          type="submit"
-          disabled={!text.trim() && !attachment}
-          className="p-2.5 rounded-full bg-[#00a884] text-white hover:bg-[#008f72] disabled:opacity-40 transition cursor-pointer"
-          title="Send"
         >
-          <SendHorizontal className="w-5 h-5" />
-        </button>
+          <input
+            type="text"
+            value={text}
+            onChange={(e) => handleTyping(e.target.value)}
+            placeholder="Enter new message ..."
+            className="flex-1 bg-transparent text-sm outline-none placeholder:opacity-65"
+          />
+          <button
+            type="submit"
+            disabled={!text.trim() && !attachment}
+            className="ml-2 p-1 text-[#54656f] dark:text-[#aebac1] hover:text-[#1976d2] disabled:opacity-40 transition cursor-pointer shrink-0"
+            title="Send"
+          >
+            <Send className="w-5 h-5" />
+          </button>
+        </div>
       </form>
     </main>
   );

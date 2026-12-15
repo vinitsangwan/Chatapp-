@@ -1,24 +1,20 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import { offlineCache } from '../../services/offlineCache';
 
+export type SidebarView = 'chats' | 'newChat' | 'newGroup' | 'editGroup' | 'profile';
+
 interface UiState {
   theme: 'dark' | 'light';
   socketConnected: boolean;
   storageMode: string;
-  showNewChatModal: boolean;
-  showNewGroupModal: boolean;
-  showGroupInfoDrawer: boolean;
-  showProfileDrawer: boolean;
+  sidebarView: SidebarView;
 }
 
 const initialState: UiState = {
   theme: offlineCache.getTheme(),
   socketConnected: false,
   storageMode: 'local-file',
-  showNewChatModal: false,
-  showNewGroupModal: false,
-  showGroupInfoDrawer: false,
-  showProfileDrawer: false,
+  sidebarView: 'chats',
 };
 
 const uiSlice = createSlice({
@@ -35,17 +31,8 @@ const uiSlice = createSlice({
     setStorageMode(state, action: PayloadAction<string>) {
       state.storageMode = action.payload;
     },
-    setShowNewChatModal(state, action: PayloadAction<boolean>) {
-      state.showNewChatModal = action.payload;
-    },
-    setShowNewGroupModal(state, action: PayloadAction<boolean>) {
-      state.showNewGroupModal = action.payload;
-    },
-    setShowGroupInfoDrawer(state, action: PayloadAction<boolean>) {
-      state.showGroupInfoDrawer = action.payload;
-    },
-    setShowProfileDrawer(state, action: PayloadAction<boolean>) {
-      state.showProfileDrawer = action.payload;
+    setSidebarView(state, action: PayloadAction<SidebarView>) {
+      state.sidebarView = action.payload;
     },
   },
 });
@@ -54,10 +41,7 @@ export const {
   toggleTheme,
   setSocketConnected,
   setStorageMode,
-  setShowNewChatModal,
-  setShowNewGroupModal,
-  setShowGroupInfoDrawer,
-  setShowProfileDrawer,
+  setSidebarView,
 } = uiSlice.actions;
 
 export default uiSlice.reducer;

@@ -28,45 +28,35 @@ export function getChatDisplayName(chat: Chat, currentUserId: string): string {
 }
 
 export function getChatAvatarColor(chat: Chat, currentUserId: string): string {
-  if (chat.isGroupChat) return chat.avatarColor || '#008069';
+  if (chat.isGroupChat) return chat.avatarColor || '#bdbdbd';
   const partner = getDirectPartner(chat, currentUserId);
-  return partner?.avatarColor || chat.avatarColor || '#00a884';
+  return partner?.avatarColor || chat.avatarColor || '#bdbdbd';
 }
 
 export function formatMessageTime(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 }
 
-export function formatChatListTime(iso: string): string {
+export function formatDateDot(iso: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  const now = new Date();
-  const sameDay =
-    d.getFullYear() === now.getFullYear() &&
-    d.getMonth() === now.getMonth() &&
-    d.getDate() === now.getDate();
-  if (sameDay) {
-    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-  }
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  if (
-    d.getFullYear() === yesterday.getFullYear() &&
-    d.getMonth() === yesterday.getMonth() &&
-    d.getDate() === yesterday.getDate()
-  ) {
-    return 'Yesterday';
-  }
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  return `${dd}.${mm}.${yyyy}`;
+}
+
+export function formatChatListTime(iso: string): string {
+  return formatDateDot(iso);
 }
 
 export function formatLastSeen(iso?: string): string {
   if (!iso) return 'offline';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return 'offline';
-  return `last seen ${formatChatListTime(iso)} at ${formatMessageTime(iso)}`;
+  return `last seen ${formatDateDot(iso)} at ${formatMessageTime(iso)}`;
 }

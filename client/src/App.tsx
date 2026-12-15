@@ -26,10 +26,6 @@ import { setSocketConnected, setStorageMode } from './store/slices/uiSlice';
 import type { Chat, Message } from './types/chat';
 import { AuthScreen } from './components/AuthScreen';
 import { ChatWindow } from './components/ChatWindow';
-import { GroupInfoDrawer } from './components/GroupInfoDrawer';
-import { NewChatModal } from './components/NewChatModal';
-import { NewGroupModal } from './components/NewGroupModal';
-import { ProfileDrawer } from './components/ProfileDrawer';
 import { Sidebar } from './components/Sidebar';
 
 export function App() {
@@ -38,13 +34,7 @@ export function App() {
   const activeChatId = useAppSelector((s) => s.chats.activeChatId);
   const activeChatIdRef = useRef<string | null>(activeChatId);
   activeChatIdRef.current = activeChatId;
-  const {
-    theme,
-    showNewChatModal,
-    showNewGroupModal,
-    showGroupInfoDrawer,
-    showProfileDrawer,
-  } = useAppSelector((s) => s.ui);
+  const theme = useAppSelector((s) => s.ui.theme);
 
   useEffect(() => {
     if (token) {
@@ -139,7 +129,6 @@ export function App() {
     };
   }, [token, user?._id, dispatch]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Keep read receipts synced when switching chats while socket is active
   useEffect(() => {
     if (activeChatId && token) {
       dispatch(markChatRead(activeChatId));
@@ -155,16 +144,15 @@ export function App() {
   }
 
   return (
-    <div className={`${theme === 'dark' ? 'dark bg-[#0b141a]' : 'bg-[#eae6df]'} h-screen w-screen`}>
-      <div className="h-full w-full max-w-[1600px] mx-auto flex overflow-hidden shadow-2xl">
+    <div
+      className={`${
+        theme === 'dark' ? 'dark bg-[#0b141a]' : 'bg-[#5c9397]'
+      } h-screen w-screen p-0 sm:p-4 md:p-5 flex items-center justify-center`}
+    >
+      <div className="h-full w-full max-w-[1600px] flex overflow-hidden shadow-[0_12px_36px_rgba(0,0,0,0.22)]">
         <Sidebar />
         <ChatWindow />
       </div>
-
-      {showNewChatModal && <NewChatModal />}
-      {showNewGroupModal && <NewGroupModal />}
-      {showGroupInfoDrawer && <GroupInfoDrawer />}
-      {showProfileDrawer && <ProfileDrawer />}
     </div>
   );
 }

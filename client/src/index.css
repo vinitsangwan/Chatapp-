@@ -7,32 +7,22 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: "Roboto", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   overflow: hidden;
+  background-color: #5c9397;
 }
 
-/* Subtle offline SVG wallpaper pattern (zero external network calls) */
-.chat-wallpaper-light {
-  background-color: #efeae2;
-  background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23d1c9be' stroke-width='1' opacity='0.45'%3E%3Ccircle cx='16' cy='16' r='6'/%3E%3Cpath d='M52 12h14v10H56l-4 4z'/%3E%3Cpath d='M18 56l6-10 6 10z'/%3E%3Ccircle cx='60' cy='58' r='5'/%3E%3C/g%3E%3C/svg%3E");
-}
-
-.chat-wallpaper-dark {
-  background-color: #0b141a;
-  background-image: url("data:image/svg+xml,%3Csvg width='80' height='80' viewBox='0 0 80 80' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%231e2c34' stroke-width='1' opacity='0.55'%3E%3Ccircle cx='16' cy='16' r='6'/%3E%3Cpath d='M52 12h14v10H56l-4 4z'/%3E%3Cpath d='M18 56l6-10 6 10z'/%3E%3Ccircle cx='60' cy='58' r='5'/%3E%3C/g%3E%3C/svg%3E");
-}
-
-/* Custom slim scrollbar */
+/* Crisp scrollbar matching clean desktop chat style */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(134, 150, 160, 0.35);
-  border-radius: 9999px;
+  background: rgba(140, 148, 155, 0.45);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-track {
-  background: transparent;
+  background: rgba(0, 0, 0, 0.04);
 }

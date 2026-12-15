@@ -38,7 +38,7 @@ export const offlineCache = {
 
   getTheme(): 'dark' | 'light' {
     const saved = localStorage.getItem(THEME_KEY);
-    return saved === 'light' ? 'light' : 'dark';
+    return saved === 'dark' ? 'dark' : 'light';
   },
 
   setTheme(theme: 'dark' | 'light') {
